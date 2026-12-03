@@ -7,6 +7,7 @@ from environment.water import Water
 from environment.tree import Tree
 from environment.particles import Fireflies
 from environment.sky import Sky
+from environment.stars import Stars
 
 
 class Scene:
@@ -20,31 +21,40 @@ class Scene:
         self.tree = Tree(screen)
         self.fireflies = Fireflies(screen)
         self.sky = Sky(screen)
-
+        self.stars = Stars(screen)
     
     
     def draw(self, elapsed_time):
-        """Draw the environment with the correct lighting and firefly timing."""
+        """Draw the environment with the correct lighting and effects."""
 
-        # Draw the background, mountains, and hills.
+        # Draw the landscape, sun, and early moonrise.
         self.landscape.draw(elapsed_time)
 
-        # Draw the moving clouds.
+        # Draw moving clouds.
         self.sky.draw(elapsed_time)
 
-        # Draw the lake and animated reflections.
+        # Draw the lake and its regular reflections.
         self.water.draw(elapsed_time)
 
         # Draw the tree and swinging seat.
         self.tree.draw(elapsed_time)
 
-        # Apply day, sunset, twilight, and night lighting.
+        # Apply the day-to-night lighting transition.
         self.sky.draw_time_transition(elapsed_time)
 
-        # Calculate the current position in the 100-second cycle.
+        # Calculate the current position in the animation cycle.
         cycle_time = elapsed_time % 100
 
-        # Show fireflies only during twilight and nighttime.
+        # Draw the moon brightly above the lighting overlay.
+        if 55 <= cycle_time < 91:
+            self.landscape.draw_moon(cycle_time)
+
+        # Draw twinkling stars.
+        self.stars.draw(elapsed_time)
+
+        # Draw moonlight reflections over the lake.
+        self.water.draw_moonlight_reflection(elapsed_time)
+
+        # Draw fireflies only during twilight and nighttime.
         if 45 <= cycle_time < 85:
             self.fireflies.draw(elapsed_time)
-

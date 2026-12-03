@@ -6,6 +6,7 @@ Handles the sky, animated sun, moon, mountains, and distant hills.
 """
 
 import pygame
+import math
 
 
 class Landscape:
@@ -25,6 +26,64 @@ class Landscape:
         # Celestial body positions.
         self.sun_x = 820
         self.moon_x = 600
+
+        # Pre-generate a smooth moon glow texture.
+        self.moon_glow_surface = self.create_moon_glow()
+
+    def create_moon_glow(self):
+        """Generate a smooth radial gradient for the moon's glow."""
+
+        # Create a transparent square surface.
+        size = 300
+        radius = size // 2
+
+        glow_surface = pygame.Surface(
+            (size, size),
+            pygame.SRCALPHA
+        )
+
+        # Calculate the transparency of every pixel.
+        for y in range(size):
+            for x in range(size):
+
+                dx = x - radius
+                dy = y - radius
+
+                distance_squared = dx * dx + dy * dy
+
+                # Ignore pixels outside the glow radius.
+                if distance_squared >= radius * radius:
+                    continue
+
+                distance = math.sqrt(distance_squared)
+
+                # Gradually reduce brightness toward the edges.
+                fade = 1 - (distance / radius)
+
+                alpha = int(110 * fade * fade)
+
+                # Apply a soft blue-white colour.
+                glow_surface.set_at(
+                    (x, y),
+                    (165, 195, 255, alpha)
+                )
+
+        return glow_surface
+
+
+    def draw_moon_glow(self, center):
+        """Display the pre-generated radial moon glow."""
+        # Position the glow around the moon.
+        glow_rect = self.moon_glow_surface.get_rect(
+            center=center
+        )
+
+        # Blend the transparent glow onto the screen.
+        self.screen.blit(
+            self.moon_glow_surface,
+            glow_rect
+        )
+
 
     def draw_sky(self):
         """Draw the base daytime sky."""
@@ -63,9 +122,9 @@ class Landscape:
                 (self.sun_x, sun_y, 90, 90)
             )
 
-    
+
     def draw_moon(self, cycle_time):
-        """Draw the moon rising during twilight and setting at dawn."""
+        """Draw the bright crescent moon with its soft radial glow."""
 
         moon_y = None
 
@@ -74,7 +133,7 @@ class Landscape:
             progress = (cycle_time - 45) / 15
             moon_y = int(430 - progress * 320)
 
-        # NIGHT: Moon stays visible in the upper sky.
+        # NIGHT: Moon stays high.
         elif 60 <= cycle_time < 85:
             moon_y = 110
 
@@ -85,19 +144,40 @@ class Landscape:
 
         if moon_y is not None:
 
-            # Draw the moon as a warm ivory circle.
+            # Calculate the centre of the moon.
+            moon_center = (
+                self.moon_x + 45,
+                moon_y + 45
+            )
+
+            # Calculate the crescent cutout position.
+            cutout_center = (
+                moon_center[0] + 20,
+                moon_center[1] - 25
+            )
+
+            # Sample the existing background colour.
+            # This prevents an unwanted blue patch.
+            background_color = self.screen.get_at(
+                cutout_center
+            )[:3]
+
+            # Draw the soft glow first.
+            self.draw_moon_glow(moon_center)
+
+            # Draw the bright ivory moon.
             pygame.draw.circle(
                 self.screen,
-                (255, 248, 220),
-                (self.moon_x + 45, moon_y + 45),
+                (255, 255, 245),
+                moon_center,
                 40
             )
 
-            # Create the crescent using the base sky colour.
+            # Draw the crescent shadow.
             pygame.draw.circle(
                 self.screen,
-                (135, 206, 235),
-                (self.moon_x + 65, moon_y + 20),
+                background_color,
+                cutout_center,
                 35
             )
 
@@ -150,19 +230,22 @@ class Landscape:
             (450, 380, 850, 400)
         )
 
-    def draw(self, elapsed_time):
-        """Draw the complete landscape and animated celestial bodies."""
 
-        # Keep the cycle synchronized with the sky lighting.
+    def draw(self, elapsed_time):
+        """Draw the landscape and keep the rising moon behind hills."""
+        # Calculate the current animation cycle.
         cycle_time = elapsed_time % 100
 
-        # Draw the background.
+        # Draw the daytime sky.
         self.draw_sky()
 
-        # Draw the sun and moon behind the mountains.
+        # Draw the moving sun.
         self.draw_sun(cycle_time)
-        self.draw_moon(cycle_time)
 
-        # Draw the landscape in front of the celestial bodies.
+        # Draw the early moonrise behind the landscape.
+        if 45 <= cycle_time < 55:
+            self.draw_moon(cycle_time)
+
+        # Draw mountains and hills in front of the moon.
         self.draw_mountains()
         self.draw_hills()
